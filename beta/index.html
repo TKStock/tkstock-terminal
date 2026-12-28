@@ -739,6 +739,11 @@
    → LIVE 연결: [V41] 파일에 URL·키를 넣지 않는다. 첫 실행 때 SETUP 화면에서 입력 → 이 브라우저에만 저장.
    ========================================================================== */
 
+/* === [V52] 해가 바뀌어도 맞는 연도 글자 (2026-12-25) ===
+   ① 화면의 '27E EPS'·'PER27' 같은 글자를 Code.gs V49가 보내는 세 칸의 연도(years)로 만든다.
+      2026년에는 26·27·28, 2027-01-02 첫 실행부터 27·28·29. 구버전 Code.gs면 기준일의 연도로 정한다.
+   ② EPS·PER 이력은 Code.gs V49가 같은 해끼리 이어서 보낸다(aligned). 이 파일의 계산식은 그대로다.
+   ③ 코드 안의 e26·e27·e28, p27, peg27 같은 이름은 '첫째·둘째·셋째 칸'이라는 뜻이다. 연도가 아니다. */
 /* === [V47] 5 REV·VAL · 3 PORT·STAGE 통합 (B+) ===
    ① 5 REV·VAL: 27E EPS 리비전 + "PER이 왜 움직였나"(주가 선 vs EPS 선 경주) + 자기 26주 z를 한 화면에. 9 VAL은 8로.
       Code.gs perHist 점을 [날짜, PER27, 현재가, 27E EPS, 목표가]로 넓혔다 (V47 조각). 구버전 점이면 주가를 PER×EPS로 역산.
@@ -1023,6 +1028,16 @@ let LIVE_PERH={};              // === [V46] 실측 PER27 히스토리 (Database 
 let LIVE_PERH_ON=false;        // === [V46] 쓸 수 있는 PER 히스토리가 있는지 (없으면 VAL에 안내)
 let LIVE_PERH_SENT=false;      // === [V46] 응답에 perHist 키가 왔는지 (왔는데 비었으면 = 붙였지만 시트·헤더를 못 읽음)
 let LIVE_VALH={};              // === [V47] perHist 점 전체 [날짜, PER27, 현재가, 27E EPS, 목표가] (주 1점) — 5 REV·VAL 경주선
+/* === [V52] 세 칸의 연도 — [첫째, 둘째(선행), 셋째]. 2026년 = [26,27,28] === */
+let YRS=[26,27,28], LIVE_ALIGNED=false;
+const yE=i=>YRS[i]+"E";                        // "27E"
+const yP=()=>"PER"+YRS[1], yG=()=>"PEG"+YRS[1]; // "PER27" · "PEG27"
+const histNote=()=>LIVE_ALIGNED?"같은 해끼리 비교":"FY 표기 그대로";
+function setYears(ys,asof){
+  const ok=Array.isArray(ys)&&ys.length===3&&ys.every(y=>+y>2000&&+y<2100);
+  const y0=ok?+ys[0]:+String(asof||"").slice(0,4);
+  if(y0>2000&&y0<2100)YRS=ok?ys.map(y=>+y%100):[0,1,2].map(k=>(y0+k)%100);
+}
 let LIVE_CASH=null;            // === [V47] 예수금 {asof, usd, krw, fx, total} — Cash 탭 (KIS) · 3 PORT·STAGE 총자산 비중
 let LIVE_AI={};                // === [V47] AI판정 최신 {tk:[기준일, 판정, 확신도, 반증설명]} (선택)
 let JOURNAL=[];                // === [V23] 테제·매매일지·아이디어 (Journal 탭)
@@ -1196,7 +1211,7 @@ const FMETA={
  RISK:["ATR 손절·규칙 엔진","ATR 손절·20일선·고점대비 -10% 규칙 상태"],
  PORT:["포트폴리오 · F×P 점검판","도넛·종목별 금액·비중(예수금 포함 총자산 기준) + 테제×가격 칸"],   // === [V47]
  REGIME:["레짐·로테이션 (사분면 보드)","RS × 4주 변화 네 칸 · 오른쪽 열 = 브레드스 · 칸을 넘으면 화살표"],   // === [V45]
- REV:["PER 경주선 (REV·VAL)","27E EPS 리비전 + PER이 왜 움직였나 + 자기 26주 z"],   // === [V47]
+ get REV(){return ["PER 경주선 (REV·VAL)",`${yE(1)} EPS 리비전 + PER이 왜 움직였나 + 자기 26주 z`];},   // === [V47] · [V52] 연도
  SIG:["신호 백테스트·애널리스트 원장","신호의 과거 성과와 브로커 콜 검증"],
  THESIS:["테제 카드·매매일지","투자 논지+반증조건 카드 · 매매일지·아이디어 기록 (Journal 탭)"],
 };
@@ -1763,7 +1778,7 @@ function vSec(tk){
         ${kv("현재가",usd(o.px))}${kv("RS(상대강도)",`<span class="${cls(o.rs)}">${fmt(o.rs)}</span>`)}${kv("RS 4주 모멘텀",`<span class="${cls(o.rsMom)}">${fmt(o.rsMom)}</span>`)}${kv("U/D Ratio",`<span class="${o.ud>1?'up':'muted'}">${fmt(o.ud)}</span>`)}${kv("목표가 괴리",`<span class="up">${pct(o.gap)}</span>`)}
      </table><div style="margin-top:4px">${spark(o._d.c,240,34,'#4fd4ff')}</div></div></div>
      <div class="panel">${ph("VALUATION")}<div class="pb"><table>
-        ${kv("27E PER",fmt(o.p27))}${kv("28E PER",fmt(o.p28))}${kv("PER Z-스코어",o.pz!=null?`<span class="${o.pz<-1?'up':o.pz>1?'dn':'muted'}">${fmt(o.pz,2)}σ (${o.ppct.toFixed(0)}%ile · ${esc(o.perSrc||"")} ${o.perN}주)</span>`:(o.perSrc==="짧음"?`<span class="muted">— (기록 ${o.perN}주)</span>`:"—"))}${kv("PEG 27/28",`${fmt(o.peg27)} / ${fmt(o.peg28)}`)}${kv("성장률 27/28",`${pct(o.g27)} / ${pct(o.g28)}`)}
+        ${kv(yE(1)+" PER",fmt(o.p27))}${kv(yE(2)+" PER",fmt(o.p28))}${kv("PER Z-스코어",o.pz!=null?`<span class="${o.pz<-1?'up':o.pz>1?'dn':'muted'}">${fmt(o.pz,2)}σ (${o.ppct.toFixed(0)}%ile · ${esc(o.perSrc||"")} ${o.perN}주)</span>`:(o.perSrc==="짧음"?`<span class="muted">— (기록 ${o.perN}주)</span>`:"—"))}${kv(`PEG ${YRS[1]}/${YRS[2]}`,`${fmt(o.peg27)} / ${fmt(o.peg28)}`)}${kv(`성장률 ${YRS[1]}/${YRS[2]}`,`${pct(o.g27)} / ${pct(o.g28)}`)}
      </table></div></div>
      <div class="panel">${ph("RISK / RULES")}<div class="pb"><table>
         ${kv("ATR손절가",usd(o.stop))}${kv("손절까지",`<span class="${o.px<o.stop?'dn':'muted'}">${pct((o.px/o.stop-1)*100)}</span>`)}${kv("MA20",`${usd(o.ma20)} <span class="${cls(o.px-o.ma20)}">${o.px<o.ma20?'하회':'상회'}</span>`)}${kv("고점(60d)대비",`<span class="${cls(o.ddFromHi)}">${pct(o.ddFromHi)}</span>`)}${kv("규칙상태",flags)}
@@ -2858,7 +2873,8 @@ try{if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventLi
    ③ 지금 PER은 자기 역사에서 어디? → z = 오늘 PER27이 자기 26주(Database 실측) 중 어디쯤 — V46 VAL과 같은 값
    데이터: Code.gs perHist 점 [날짜, PER27, 현재가, 27E EPS, 목표가] (V47). 구버전 점 [날짜, PER27]만 오면
            주가 = PER × 같은 주 27E EPS(epsHist)로 되살리고, 목표가 변화는 비운다.
-   FY 표기는 Database 그대로 (회계연도 전환 보정 없음 — 10-04 결정). 머리점 = 오늘 대시보드 (Database 마지막 주와 다른 주일 때).
+   [V52] 이력은 같은 해끼리 이어진 값이다 (Code.gs V49 · 회계연도가 끝나 칸이 당겨진 주도 포함).
+   10-04에는 전환 보정 없이 두기로 했으나 2027년 전환을 맞추며 함께 바꿨다. 화면 글자는 전 종목 같은 연도로 쓴다. 머리점 = 오늘 대시보드 (Database 마지막 주와 다른 주일 때).
    ※ (V48) 구 화면은 삭제. */
 const RV_GC={"좋은 하락":"#33d17a","나쁜 하락":"#ff9f43","리레이팅":"#ffd23f","기대만 남음":"#ff5b5b","보합":"#b9b9a6"};
 const RV_GT={"좋은 하락":"EPS가 오르며 PER을 끌어내림 — 싸진 이유가 이익","나쁜 하락":"주가가 내리며 PER을 끌어내림 — 싸진 이유가 가격",
@@ -3028,7 +3044,7 @@ function rvLossHtml(M,sel){
     const t=r.o.perSrc==="짧음"?`PER 기록 ${r.o.perN}주`:(r.n>=2?`기록 ${r.n}주`:"이력 없음");
     return `<button type="button" class="rvchip${r.tk===sel?" on":""}" data-rv="sel:${escA(r.tk)}"><b class="amber">${esc(r.tk)}</b>${r.o.held?` <span class="cyan">●</span>`:""} ${t}</button>`;});
   if(!loss.length&&!short.length&&!M.noEps.length)return "";
-  return `<div class="rvloss"><b style="color:#8b8b76">PER 없음</b><span class="muted" style="font-size:11px">27E 적자 · 기록 부족 (${k}주 EPS 변화)</span>${loss.concat(short).join("")}`+
+  return `<div class="rvloss"><b style="color:#8b8b76">PER 없음</b><span class="muted" style="font-size:11px">${yE(1)} 적자 · 기록 부족 (${k}주 EPS 변화)</span>${loss.concat(short).join("")}`+
     `${M.noEps.length?`<span class="muted" style="font-size:10px">EPS 없음(ETF 등) 제외: ${esc(M.noEps.join(" "))}</span>`:""}</div>`;
 }
 function rvSumHtml(M,phone){
@@ -3043,9 +3059,9 @@ function rvSumHtml(M,phone){
     return `<div class="rvsum"><div class="sb"><span>리비전 4주</span><b class="up big">▲${B.now.up}</b><b style="color:#b9b9a6">―${B.now.fl}</b><b class="dn">▼${B.now.dn}</b><span class="muted">${B.n}종목 · ±${RV_TH}%</span></div>`+
       `<div class="sb"><span>PER ${M.k}주</span><span class="gs">${gs}</span></div><div class="sb"><span>z (${src})</span><span>${zline}</span></div></div>`;
   }
-  return `<div class="rvsum"><div class="sb"><span>리비전 4주 · 27E EPS · ±${RV_TH}%</span><span class="big"><span class="up">▲${B.now.up}</span> <span style="color:#b9b9a6">―${B.now.fl}</span> <span class="dn">▼${B.now.dn}</span> <small>${B.n}종목 · 13주 최다 ▲${B.upMax}${B.upMaxW?` (${esc(B.upMaxW)})`:""}</small></span></div>`+
+  return `<div class="rvsum"><div class="sb"><span>리비전 4주 · ${yE(1)} EPS · ±${RV_TH}%</span><span class="big"><span class="up">▲${B.now.up}</span> <span style="color:#b9b9a6">―${B.now.fl}</span> <span class="dn">▼${B.now.dn}</span> <small>${B.n}종목 · 13주 최다 ▲${B.upMax}${B.upMaxW?` (${esc(B.upMaxW)})`:""}</small></span></div>`+
     `<div class="vl"></div><div class="sb"><span>PER ${M.k}주 — 왜 움직였나</span><span class="gs">${gs}</span></div>`+
-    `<div class="vl"></div><div class="sb g"><span>z = 오늘 PER27이 자기 26주 중 어디쯤 · Database 주간 ${src} (FY 표기 그대로)</span><span class="zl">${zline}</span></div>`+
+    `<div class="vl"></div><div class="sb g"><span>z = 오늘 ${yP()}이 자기 26주 중 어디쯤 · Database 주간 ${src} (${histNote()})</span><span class="zl">${zline}</span></div>`+
     `<div class="vl"></div><div class="sb"><span>S&amp;P 500 · 선행 PER</span><b style="white-space:nowrap">${spx}</b></div></div>`;
 }
 /* PER27 자기 26주 띠: 평균 · ±1σ · 지금 (V46 z와 같은 계열) */
@@ -3056,7 +3072,7 @@ function rvBand(o,Wd,Hd){
   let lo=Math.min(Math.min(...v),m-sd), hi=Math.max(Math.max(...v),m+sd); const sp=(hi-lo)||1; lo-=sp*0.08; hi+=sp*0.08;
   const X=i=>pad+(n>1?i/(n-1):0)*(Wd-2*pad), Y=x=>pad+(hi-x)/(hi-lo)*(Hd-2*pad), ns=` vector-effect="non-scaling-stroke"`;
   const pts=v.map((x,i)=>X(i).toFixed(1)+","+Y(x).toFixed(1)).join(" ");
-  const cap=`PER27 자기 ${n}주 · 평균 ${fmt(m,1)} · 띠 = ±1σ · 지금 ${fmt(v[n-1],1)}`+(o.pz!=null?` → z ${rvS(o.pz,2)} · 백분위 ${Math.round(o.ppct)}% (${o.perN}주 중)`:"");
+  const cap=`${yP()} 자기 ${n}주 · 평균 ${fmt(m,1)} · 띠 = ±1σ · 지금 ${fmt(v[n-1],1)}`+(o.pz!=null?` → z ${rvS(o.pz,2)} · 백분위 ${Math.round(o.ppct)}% (${o.perN}주 중)`:"");
   return `<div style="display:flex;flex-direction:column;gap:2px"><span class="muted" style="font-size:10px">${esc(cap)}</span>`+
     `<div class="rvch" style="height:${Hd}px"><svg viewBox="0 0 ${Wd} ${Hd}" preserveAspectRatio="none" style="height:${Hd}px"><rect x="0" y="${Y(m+sd).toFixed(1)}" width="${Wd}" height="${(Y(m-sd)-Y(m+sd)).toFixed(1)}" fill="#1d1d17"/>`+
     `<line x1="0" x2="${Wd}" y1="${Y(m).toFixed(1)}" y2="${Y(m).toFixed(1)}" stroke="#8b8b76" stroke-dasharray="3 3"${ns}/><polyline points="${pts}" fill="none" stroke="#ffb000" stroke-width="1.5"${ns}/></svg>`+
@@ -3076,14 +3092,14 @@ function rvDetailHtml(M,tk){
   const held=o.held?`<span class="cyan b" style="font-size:11px">● 보유 ${pw[tk]!=null?fmt(pw[tk],2)+"%":""}</span>`:"";
   const sec=SEC_KO_STK[o.sec]||o.sec||"";
   let line,sub;
-  if(r.loss){line="27E 적자 — PER이 없어 분해 대신 EPS 금액 변화"; sub=w&&w.eAbs!=null?`27E EPS ${rvUsd(o.e27-w.eAbs)} → ${rvUsd(o.e27)} (${w.wk}주) · 주가 ${rvP(w.p)}`:"EPS 이력이 짧아 변화 계산 불가";}
+  if(r.loss){line=`${yE(1)} 적자 — PER이 없어 분해 대신 EPS 금액 변화`; sub=w&&w.eAbs!=null?`${yE(1)} EPS ${rvUsd(o.e27-w.eAbs)} → ${rvUsd(o.e27)} (${w.wk}주) · 주가 ${rvP(w.p)}`:"EPS 이력이 짧아 변화 계산 불가";}
   else if(w&&w.perChg!=null){line=RV_GT[g]||(o.pz==null?"PER 기록이 8주 미만 — z와 묶음은 기록이 쌓이면":"기록이 짧음"); sub=`PER ${fmt(w.per0,1)} → ${fmt(w.per1,1)} (${rvP(w.perChg)}) = 주가 ${rvP(w.p)} ÷ EPS ${rvP(w.labelE)}`;}
   else {line=r.n?"기록이 짧음":"이력 없음"; sub="";}
   const gc=RV_GC[g]||"#8b8b76";
   // 경주선 — 고정 높이 (V49의 절반쯤)
   const RH=narrow?128:156, BH=narrow?54:48;
   const R=rvRace(r,k,372,RH,true);
-  const chart=R?`<div class="rvchw"><div class="rvlg"><span><span style="color:#e9e9e4">━</span> 주가</span><span><span class="up">━</span> 27E EPS</span><span><span class="up">▒</span> EPS가 앞섬 = PER↓</span><span><span class="warn">▒</span> 주가가 앞섬 = PER↑</span></div>`+
+  const chart=R?`<div class="rvchw"><div class="rvlg"><span><span style="color:#e9e9e4">━</span> 주가</span><span><span class="up">━</span> ${yE(1)} EPS</span><span><span class="up">▒</span> EPS가 앞섬 = PER↓</span><span><span class="warn">▒</span> 주가가 앞섬 = PER↑</span></div>`+
     `<div class="rvch g" style="height:${RH}px">${rvRaceSvg(R,"big")}`+
     `<span class="lb" style="left:${(R.px/R.W*100).toFixed(2)}%;top:${(R.py/R.H*100).toFixed(2)}%;color:#e9e9e4">주가 ${rvP(w.p)}</span>`+
     `<span class="lb" style="left:${(R.px/R.W*100).toFixed(2)}%;top:${(R.ey/R.H*100).toFixed(2)}%;color:#33d17a">EPS ${rvP(w.labelE)}</span></div>`+
@@ -3094,28 +3110,28 @@ function rvDetailHtml(M,tk){
   const x1=v=>fmt(v,1)+"배", dpt=(a,b,d)=>(a==null||b==null||!isFinite(a)||!isFinite(b))?"":` (${rvS(b-a,d)})`;
   let tiles;
   if(r.loss){
-    tiles=[T("27E EPS 지금",rvUsd(o.e27),"#e9e9e4",`26E ${rvUsd(o.e26)} · 28E ${rvUsd(o.e28)}`),
-      T(`27E EPS ${k}주 변화`,c&&c.eAbs!=null?rvS(c.eAbs,2):"—",rvC(c&&c.eAbs),c?lv(c.e0,c.e1,rvUsd):""),
+    tiles=[T(`${yE(1)} EPS 지금`,rvUsd(o.e27),"#e9e9e4",`${yE(0)} ${rvUsd(o.e26)} · ${yE(2)} ${rvUsd(o.e28)}`),
+      T(`${yE(1)} EPS ${k}주 변화`,c&&c.eAbs!=null?rvS(c.eAbs,2):"—",rvC(c&&c.eAbs),c?lv(c.e0,c.e1,rvUsd):""),
       T(`주가 ${k}주`,rvP(c&&c.p),rvC(c&&c.p),c?lv(c.p0,c.p1,rvUsd):""),
       T("목표가 괴리",rvP(o.gap),rvC(o.gap),`목표 ${rvUsd(o.tgt)} · 현재 ${rvUsd(o.px)}`),
       T(`목표가 ${k}주`,rvP(c&&c.t),rvC(c&&c.t),c?lv(c.t0,c.t1,rvUsd):""),
-      T("28E EPS",rvUsd(o.e28),rvC(o.e28!=null&&o.e27!=null?o.e28-o.e27:null),(o.e28!=null&&o.e27!=null&&isFinite(o.e28-o.e27))?`27E 대비 ${rvS(o.e28-o.e27,2)} · ${o.e28>0?"흑자 전환":o.e28>o.e27?"적자 축소":"적자 확대"}`:""),
+      T(`${yE(2)} EPS`,rvUsd(o.e28),rvC(o.e28!=null&&o.e27!=null?o.e28-o.e27:null),(o.e28!=null&&o.e27!=null&&isFinite(o.e28-o.e27))?`${yE(1)} 대비 ${rvS(o.e28-o.e27,2)} · ${o.e28>0?"흑자 전환":o.e28>o.e27?"적자 축소":"적자 확대"}`:""),
       T("기록",`${r.n}주`,"#e9e9e4",r.rows.length?`${r.rows[0].d.slice(5)} ~ ${r.rows[r.rows.length-1].d.slice(5)}`:""),
       T("스테이지",o.stage||"—","#e9e9e4",`RS ${fmt(o.rs)} · 고점대비 ${pct(o.ddFromHi)}`)];
   }else{
     const ps=(o.perSer||[]).filter(v=>v!=null&&isFinite(v)), pm=ps.length?avg(ps):null, sd=ps.length>1?std(ps):null;
     tiles=[T(`주가 ${k}주`,rvP(c&&c.p),rvC(c&&c.p),c?lv(c.p0,c.p1,rvUsd)+dpt(c.p0,c.p1,2):""),
-      T(`27E EPS ${k}주`,rvP(c&&c.e),rvC(c&&c.e),c?lv(c.e0,c.e1,rvUsd)+dpt(c.e0,c.e1,2):""),
-      T(`PER27 ${k}주`,rvP(c&&c.r),rvPC(c&&c.r),c?lv(c.r0,c.r1,x1)+dpt(c.r0,c.r1,1):""),
+      T(`${yE(1)} EPS ${k}주`,rvP(c&&c.e),rvC(c&&c.e),c?lv(c.e0,c.e1,rvUsd)+dpt(c.e0,c.e1,2):""),
+      T(`${yP()} ${k}주`,rvP(c&&c.r),rvPC(c&&c.r),c?lv(c.r0,c.r1,x1)+dpt(c.r0,c.r1,1):""),
       T("z (자기 26주)",o.pz==null?"—":rvS(o.pz,2),rvZC(o.pz),o.pz==null?"PER 기록 8주 미만":`백분위 ${Math.round(o.ppct)}% · ${o.perN}주 중`),
       T(`목표가 ${k}주`,rvP(c&&c.t),rvC(c&&c.t),c?lv(c.t0,c.t1,rvUsd)+dpt(c.t0,c.t1,2):""),
       T("목표가 괴리",rvP(o.gap),rvC(o.gap),`목표 ${rvUsd(o.tgt)} · 현재 ${rvUsd(o.px)}`),
-      T("PEG27",o.peg27!=null&&isFinite(o.peg27)?fmt(o.peg27,2):"—","#e9e9e4",`27E 성장률 ${o.g27!=null&&isFinite(o.g27)?rvP(o.g27):"—"} · 28E ${o.g28!=null&&isFinite(o.g28)?rvP(o.g28):"—"}`),
-      T("PER27 지금",o.p27>0?fmt(o.p27,2)+"배":"—","#e9e9e4",`26E ${o.p26>0?fmt(o.p26,1):"—"} · 28E ${o.p28>0?fmt(o.p28,1):"—"}`),
-      T("PER27 26주 평균",pm!=null?fmt(pm,1)+"배":"—","#e9e9e4",sd!=null?`±1σ ${fmt(pm-sd,1)} ~ ${fmt(pm+sd,1)}`:""),
-      T("PER27 26주 범위",ps.length?`${fmt(Math.min(...ps),1)} ~ ${fmt(Math.max(...ps),1)}`:"—","#e9e9e4",ps.length&&o.p27>0?`지금은 최저에서 ${rvP((o.p27/Math.min(...ps)-1)*100)}`:""),
+      T(yG(),o.peg27!=null&&isFinite(o.peg27)?fmt(o.peg27,2):"—","#e9e9e4",`${yE(1)} 성장률 ${o.g27!=null&&isFinite(o.g27)?rvP(o.g27):"—"} · ${yE(2)} ${o.g28!=null&&isFinite(o.g28)?rvP(o.g28):"—"}`),
+      T(`${yP()} 지금`,o.p27>0?fmt(o.p27,2)+"배":"—","#e9e9e4",`${yE(0)} ${o.p26>0?fmt(o.p26,1):"—"} · ${yE(2)} ${o.p28>0?fmt(o.p28,1):"—"}`),
+      T(`${yP()} 26주 평균`,pm!=null?fmt(pm,1)+"배":"—","#e9e9e4",sd!=null?`±1σ ${fmt(pm-sd,1)} ~ ${fmt(pm+sd,1)}`:""),
+      T(`${yP()} 26주 범위`,ps.length?`${fmt(Math.min(...ps),1)} ~ ${fmt(Math.max(...ps),1)}`:"—","#e9e9e4",ps.length&&o.p27>0?`지금은 최저에서 ${rvP((o.p27/Math.min(...ps)-1)*100)}`:""),
       T("가장 크게 움직인 주",bw.eT.replace(/^EPS /,"EPS "),"#e9e9e4",bw.pT||""),
-      T("27E EPS 지금",rvUsd(o.e27),"#e9e9e4",`26E ${rvUsd(o.e26)} · 28E ${rvUsd(o.e28)}`)];
+      T(`${yE(1)} EPS 지금`,rvUsd(o.e27),"#e9e9e4",`${yE(0)} ${rvUsd(o.e26)} · ${yE(2)} ${rvUsd(o.e28)}`)];
   }
   // 기간별 변화 표 (4주 · 13주 · 기록 전체) — 지금 고른 기간 열 강조
   const C4=rvChg(r,4), C13=rvChg(r,13), CA=rvChg(r,999), cols=[[4,C4],[13,C13],[CA?CA.wk:26,CA]];
@@ -3125,12 +3141,12 @@ function rvDetailHtml(M,tk){
   const rowT=(lab,f,colf,now)=>`<tr><td>${lab}</td>${cols.map(([wk,C],i)=>cell(C,f,colf).replace("<td",`<td class="${(i===0&&k===4)||(i===1&&k===13)?"on":""}"`)).join("")}<td style="color:#e9e9e4">${now}</td></tr>`;
   const table=`<table class="rvtab"><tr><th>기간별 변화</th>${th}<th>지금 값</th></tr>`+
     rowT("주가",fP,rvC,rvUsd(o.px))+
-    rowT(r.loss?"27E EPS ($ 변화)":"27E EPS",fE,v=>r.loss?"#e9e9e4":rvC(v),rvUsd(o.e27))+
-    (r.loss?"":rowT("PER27",fR,rvPC,o.p27>0?fmt(o.p27,2)+"배":"—"))+
+    rowT(yE(1)+(r.loss?" EPS ($ 변화)":" EPS"),fE,v=>r.loss?"#e9e9e4":rvC(v),rvUsd(o.e27))+
+    (r.loss?"":rowT(yP(),fR,rvPC,o.p27>0?fmt(o.p27,2)+"배":"—"))+
     rowT("목표가",fT,rvC,rvUsd(o.tgt))+`</table>`;
-  const srcT=r.src==="실측"?"Database 주간 현재가·27E EPS·PER27·목표가 + 오늘 대시보드 (FY 표기 그대로)"
-    :r.src==="역산"?"주가 = PER27 × 같은 주 27E EPS로 역산 (구버전 Code.gs — V47 조각을 붙이면 실제 현재가·목표가로)"
-    :r.src==="시드"?"SIM 데모 — 시드 주간 데이터":r.src==="EPS"?"Database 주간 27E EPS":"이력 없음";
+  const srcT=r.src==="실측"?`Database 주간 현재가·${yE(1)} EPS·${yP()}·목표가 + 오늘 대시보드 (${histNote()})`
+    :r.src==="역산"?`주가 = ${yP()} × 같은 주 ${yE(1)} EPS로 역산 (구버전 Code.gs — V47 조각을 붙이면 실제 현재가·목표가로)`
+    :r.src==="시드"?"SIM 데모 — 시드 주간 데이터":r.src==="EPS"?`Database 주간 ${yE(1)} EPS`:"이력 없음";
   return `<div class="rvdet"><div class="rvd1"><span class="tk">${esc(tk)}</span><b>${esc(PS_NAME[tk]||"")}</b>${held}<span class="sp"></span><span class="muted" style="font-size:11px">${esc(sec)}</span>${o.stage?stageChip(o.stage):""}</div>`+
     `<div class="rvd2"><span class="rvgb" style="background:${gc}">${esc(g)}</span><span class="b" style="line-height:1.4">${esc(line)}</span></div>`+
     (sub?`<div class="b" style="font-size:12px;line-height:1.45">${esc(sub)}</div>`:"")+chart+(r.loss?"":rvBand(o,372,BH))+
@@ -3146,16 +3162,16 @@ function vRevVal(){
   let warn="";
   if(!LIVE_ON)warn=`<div class="banner">SIM(데모) — 경주선·z는 시드로 만든 가상 주간 데이터입니다. LIVE 연결 시 Database 실측으로 바뀝니다.</div>`;
   else if(!M.list.some(r=>r.src==="실측"||r.src==="역산"))warn=`<div class="banner">PER 이력(perHist)이 GAS 응답에 없습니다 — Code.gs에 V47 조각(buildPerHist_)을 붙이고 재배포하면 경주선과 z가 채워집니다.</div>`;
-  else if(M.list.some(r=>r.src==="역산"))warn=`<div class="banner">구버전 PER 이력 — 주가를 PER × 27E EPS로 역산했고 목표가 변화는 비어 있습니다. Code.gs를 V47 조각으로 바꾸면 실제 현재가·목표가로 그립니다.</div>`;
-  const hd=`<div class="rvhd"><span class="ds">${narrow?"":"주가 선과 27E EPS 선이 같은 출발점(100)에서 경주 — 벌어진 틈이 PER 변화 · 행을 누르면 오른쪽 상세 · ESC 처음으로"}</span><span class="muted">기간</span><span class="rvseg">${bt}</span></div>`;
+  else if(M.list.some(r=>r.src==="역산"))warn=`<div class="banner">구버전 PER 이력 — 주가를 PER × ${yE(1)} EPS로 역산했고 목표가 변화는 비어 있습니다. Code.gs를 V47 조각으로 바꾸면 실제 현재가·목표가로 그립니다.</div>`;
+  const hd=`<div class="rvhd"><span class="ds">${narrow?"":`주가 선과 ${yE(1)} EPS 선이 같은 출발점(100)에서 경주 — 벌어진 틈이 PER 변화 · 행을 누르면 오른쪽 상세 · ESC 처음으로`}</span><span class="muted">기간</span><span class="rvseg">${bt}</span></div>`;
   const det=`<div class="rvside"><div class="rvph"><span>종목 상세</span><span class="rt">${esc(sel)} · ${k}주${sel?`<span class="k" data-cmd="${escA(sel)}">종목 화면 ▸</span>`:""}</span></div>${rvDetailHtml(M,sel)}</div>`;
   if(narrow){
     return vHeader("REV")+`<div class="rvv ph">${hd}${warn}${rvSumHtml(M,true)}`+
-      `<div class="rvmain"><div class="rvplg"><span><span style="color:#e9e9e4">━</span> 주가</span><span><span class="up">━</span> 27E EPS</span><span><span class="up">▒</span> PER↓</span><span><span class="warn">▒</span> PER↑</span><span>(${k}주 전 = 100)</span></div>${rvGroupsHtml(M,sel,true)}${rvLossHtml(M,sel)}</div>${det}</div>`;
+      `<div class="rvmain"><div class="rvplg"><span><span style="color:#e9e9e4">━</span> 주가</span><span><span class="up">━</span> ${yE(1)} EPS</span><span><span class="up">▒</span> PER↓</span><span><span class="warn">▒</span> PER↑</span><span>(${k}주 전 = 100)</span></div>${rvGroupsHtml(M,sel,true)}${rvLossHtml(M,sel)}</div>${det}</div>`;
   }
   return vHeader("REV")+`<div class="rvv">${hd}${warn}${rvSumHtml(M,false)}<div class="rvbody">`+
-    `<div class="rvmain"><div class="rvph"><span>PER27 ${k}주 변화 — 주가 선과 EPS 선의 경주</span><span class="rt">두 선이 벌어진 만큼 PER이 움직임 · 초록 = EPS가 앞섬(PER↓) · 노랑 = 주가가 앞섬(PER↑)</span></div>`+
-    `<div class="rvcols"><span>종목 · 스테이지</span><span><span style="color:#e9e9e4">━</span> 주가 <span class="up">━</span> 27E EPS (${k}주 전 = 100)</span><span class="r">주가</span><span class="r">EPS</span><span class="r">PER 전→지금</span><span class="r">z</span><span class="r">PEG27</span><span class="r">목표가</span><span>가장 큰 주 · 메모</span></div>`+
+    `<div class="rvmain"><div class="rvph"><span>${yP()} ${k}주 변화 — 주가 선과 EPS 선의 경주</span><span class="rt">두 선이 벌어진 만큼 PER이 움직임 · 초록 = EPS가 앞섬(PER↓) · 노랑 = 주가가 앞섬(PER↑)</span></div>`+
+    `<div class="rvcols"><span>종목 · 스테이지</span><span><span style="color:#e9e9e4">━</span> 주가 <span class="up">━</span> ${yE(1)} EPS (${k}주 전 = 100)</span><span class="r">주가</span><span class="r">EPS</span><span class="r">PER 전→지금</span><span class="r">z</span><span class="r">${yG()}</span><span class="r">목표가</span><span>가장 큰 주 · 메모</span></div>`+
     `${rvGroupsHtml(M,sel,false)||`<div class="muted" style="padding:10px">묶을 종목이 없습니다 — PER 이력이 4주 이상 쌓이면 표시됩니다.</div>`}${rvLossHtml(M,sel)}</div>${det}</div></div>`;
 }
 function rvAct(a){
@@ -3730,6 +3746,7 @@ async function tryLive(opts){
     if(!j || !Array.isArray(j.universe) || !j.universe.length) throw new Error("빈 응답(universe 없음)");
 
     if(j.asof) CONFIG.ASOF=j.asof;
+    setYears(j.years,CONFIG.ASOF); LIVE_ALIGNED=!!j.aligned;   // === [V52]
     if(j.vix!=null) CONFIG.VIX=j.vix;
 
     // universe row = [tk,sec,px,rs,ud,tgt,gap%,e0,e1,e2,p0,p1,p2,g1%,g2%,peg1,peg2, stopPx]
